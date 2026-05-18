@@ -3,7 +3,7 @@ name: Build WaveForge Windows EXE
 on:
   push:
     branches: [main]
-    tags:     ['v*']
+    tags: ['v*']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -40,39 +40,32 @@ jobs:
           $ffprobeExe = Get-ChildItem ffmpeg_tmp -Recurse -Filter "ffprobe.exe" | Select-Object -First 1
           Copy-Item $ffmpegExe.FullName  "bin\ffmpeg.exe"
           Copy-Item $ffprobeExe.FullName "bin\ffprobe.exe"
-          Write-Host "FFmpeg ready: $(Get-ChildItem bin | Select-Object -ExpandProperty Name)"
+          Write-Host "FFmpeg ready in bin/"
+          Get-ChildItem bin
         shell: pwsh
 
-      - name: Ensure assets exist
-        run: |
-          if (!(Test-Path "assets")) { New-Item -ItemType Directory -Force -Path "assets" | Out-Null }
-          if (!(Test-Path "assets\icon.ico")) {
-            python -c "
-from PIL import Image, ImageDraw; import math
-img = Image.new('RGBA',(256,256),(0,0,0,0)); d=ImageDraw.Draw(img)
-d.ellipse([4,4,252,252],fill=(9,11,16,255))
-heights=[20,35,55,70,85,95,85,70,55,35,20]; bw=10; gap=4; n=len(heights)
-tw=n*bw+(n-1)*gap; x0=(256-tw)//2; cy=128
-for i,h in enumerate(heights):
-    x=x0+i*(bw+gap); d.rectangle([x,cy-h,x+bw,cy+h],fill=(233,69,96,220))
-img.save('assets/icon.ico',format='ICO',sizes=[(256,256),(128,128),(64,64),(32,32),(16,16)])
-print('Icon created')
-"
-          }
+      - name: Generate app icon
+        run: python scripts/make_icon.py
         shell: pwsh
 
       - name: Build EXE with PyInstaller
         run: |
           pyinstaller WaveForge.spec --clean --noconfirm
+          Write-Host "Build output:"
           Get-ChildItem dist\WaveForge | Select-Object Name
         shell: pwsh
 
-      - name: Verify FFmpeg bundled in dist
+      - name: Verify bundled files
         run: |
           $ok = $true
           foreach ($f in @("dist\WaveForge\WaveForge.exe","dist\WaveForge\bin\ffmpeg.exe","dist\WaveForge\bin\ffprobe.exe")) {
-            if (Test-Path $f) { Write-Host "OK: $f" }
-            else { Write-Error "MISSING: $f"; $ok = $false }
+            if (Test-Path $f) {
+              $mb = [math]::Round((Get-Item $f).Length/1MB,1)
+              Write-Host "OK: $f ($mb MB)"
+            } else {
+              Write-Error "MISSING: $f"
+              $ok = $false
+            }
           }
           if (-not $ok) { exit 1 }
         shell: pwsh
@@ -80,7 +73,7 @@ print('Icon created')
       - name: Zip distribution
         run: |
           Compress-Archive -Path dist\WaveForge\* -DestinationPath WaveForge-Windows.zip -Force
-          Write-Host "Zip size: $([math]::Round((Get-Item WaveForge-Windows.zip).Length/1MB,1)) MB"
+          Write-Host "Package: $([math]::Round((Get-Item WaveForge-Windows.zip).Length/1MB,1)) MB"
         shell: pwsh
 
       - name: Upload build artifact
