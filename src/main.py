@@ -197,9 +197,9 @@ class PreviewCanvas(ctk.CTkFrame):
         if self._anim_id:
             self._canvas.after_cancel(self._anim_id)
             self._anim_id = None
-        self._draw()
+        self._render()
 
-    def _draw(self):
+    def _render(self):
         if not self._cfg:
             return
         cfg = self._cfg
@@ -278,7 +278,7 @@ class PreviewCanvas(ctk.CTkFrame):
         c.create_rectangle(0, 0, W - 1, H - 1, outline=BORDER, width=1)
 
         if cfg.visualizer_enabled:
-            self._anim_id = c.after(33, self._draw)
+            self._anim_id = c.after(33, self._render)
 
     @staticmethod
     def _hex(h):
