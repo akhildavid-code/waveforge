@@ -19,7 +19,7 @@ import numpy as np
 if not getattr(sys, "frozen", False):
     sys.path.insert(0, str(Path(__file__).parent))
 
-from converter import MP3ToMP4Converter, ConversionConfig
+from converter import AudioToMP4Converter, ConversionConfig
 
 # ── Theme ──────────────────────────────────────────────────────────────────────
 ctk.set_appearance_mode("dark")
@@ -290,7 +290,7 @@ class PreviewCanvas(ctk.CTkFrame):
 class WaveForgeApp(ctk.CTk):
     def __init__(self):
         super().__init__()
-        self.title("WaveForge  —  MP3 to MP4 Studio")
+        self.title("WaveForge  —  Audio to MP4 Studio")
         self.geometry("1060x780")
         self.minsize(900, 680)
         self.configure(fg_color=BG)
@@ -326,7 +326,7 @@ class WaveForgeApp(ctk.CTk):
         ctk.CTkLabel(logo_frame, text="Forge", font=("Segoe UI", 18, "bold"),
                      text_color=ACCENT).pack(side="left")
 
-        ctk.CTkLabel(hdr, text="MP3 → MP4 STUDIO",
+        ctk.CTkLabel(hdr, text="MP3 / WAV → MP4 STUDIO",
                      font=FONT_MONO, text_color=MUTED).grid(row=0, column=2, padx=20)
 
     def _build_left_panel(self):
@@ -345,8 +345,10 @@ class WaveForgeApp(ctk.CTk):
         file_row.grid_columnconfigure(1, weight=1)
         row += 1
 
-        self._audio_drop = DropZone(file_row, "Drop MP3 File",
-                                    [("MP3 Audio", "*.mp3")],
+        self._audio_drop = DropZone(file_row, "Drop MP3 or WAV File",
+                                    [("Audio Files", "*.mp3 *.wav"),
+                                     ("MP3 Audio", "*.mp3"),
+                                     ("WAV Audio", "*.wav")],
                                     icon="🎧", accent=ACCENT,
                                     on_file=self._on_audio_selected)
         self._audio_drop.grid(row=0, column=0, padx=(0, 6), sticky="ew")
@@ -489,14 +491,14 @@ class WaveForgeApp(ctk.CTk):
         row += 1
 
         ctk.CTkLabel(batch_frame,
-                     text="Convert multiple MP3 files at once using current settings.",
+                     text="Convert multiple MP3 or WAV files at once using current settings.",
                      font=FONT_SMALL, text_color=MUTED, wraplength=480
                      ).grid(row=0, padx=16, pady=(12, 8), sticky="w")
 
         btn_row = ctk.CTkFrame(batch_frame, fg_color="transparent")
         btn_row.grid(row=1, padx=12, pady=(0, 12), sticky="w")
 
-        ctk.CTkButton(btn_row, text="Select MP3 Files",
+        ctk.CTkButton(btn_row, text="Select Audio Files",
                       font=FONT_BODY, width=160, height=34,
                       fg_color=SURFACE, border_width=1, border_color=BORDER,
                       hover_color="#1e2535", text_color=TEXT,
@@ -728,7 +730,7 @@ class WaveForgeApp(ctk.CTk):
         audio = self._audio_drop.get()
         output = self._out_var.get().strip()
         if not audio:
-            self._show_error("Please select an MP3 file first.")
+            self._show_error("Please select an MP3 or WAV file first.")
             return
         if not output:
             self._show_error("Please specify an output file path.")
@@ -743,7 +745,7 @@ class WaveForgeApp(ctk.CTk):
 
         def run():
             try:
-                converter = MP3ToMP4Converter(cfg)
+                converter = AudioToMP4Converter(cfg)
                 converter.convert(
                     audio, output,
                     progress_cb=self._on_progress,
@@ -819,7 +821,11 @@ class WaveForgeApp(ctk.CTk):
 
     # ── Batch ──────────────────────────────────────────────────────────────────
     def _batch_select(self):
-        files = filedialog.askopenfilenames(filetypes=[("MP3 Audio", "*.mp3")])
+        files = filedialog.askopenfilenames(filetypes=[
+            ("Audio Files", "*.mp3 *.wav"),
+            ("MP3 Audio", "*.mp3"),
+            ("WAV Audio", "*.wav"),
+        ])
         if files:
             self._batch_files = list(files)
             self._batch_lbl.configure(
@@ -856,7 +862,7 @@ class WaveForgeApp(ctk.CTk):
                                self._on_progress(p, m))
 
                 try:
-                    c = MP3ToMP4Converter(cfg)
+                    c = AudioToMP4Converter(cfg)
                     c.convert(f, output, progress_cb=progress)
                 except Exception as e:
                     self.after(0, lambda err=str(e): self._on_error(err))
