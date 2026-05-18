@@ -7,14 +7,13 @@ block_cipher = None
 import customtkinter
 ctk_path = Path(customtkinter.__file__).parent
 
-bin_dir = Path('bin')
-ffmpeg  = str(bin_dir / 'ffmpeg.exe')
-ffprobe = str(bin_dir / 'ffprobe.exe')
+ffmpeg  = os.path.join('bin', 'ffmpeg.exe')
+ffprobe = os.path.join('bin', 'ffprobe.exe')
 
-if not Path(ffmpeg).exists():
-    raise FileNotFoundError(f"ffmpeg.exe not found at {ffmpeg}")
-if not Path(ffprobe).exists():
-    raise FileNotFoundError(f"ffprobe.exe not found at {ffprobe}")
+if not os.path.exists(ffmpeg):
+    raise FileNotFoundError("bin/ffmpeg.exe not found — run FFmpeg download step first")
+if not os.path.exists(ffprobe):
+    raise FileNotFoundError("bin/ffprobe.exe not found — run FFmpeg download step first")
 
 a = Analysis(
     ['src/main.py'],
@@ -25,7 +24,7 @@ a = Analysis(
     ],
     datas=[
         (str(ctk_path), 'customtkinter'),
-        ('assets/', 'assets/'),
+        ('assets', 'assets'),
     ],
     hiddenimports=[
         'customtkinter',
@@ -43,6 +42,10 @@ a = Analysis(
     noarchive=False,
 )
 
+# Verify ffmpeg ends up in bin/ inside the bundle
+print(f"[spec] Bundling: {ffmpeg} -> bin/")
+print(f"[spec] Bundling: {ffprobe} -> bin/")
+
 pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
 
 exe = EXE(
@@ -50,7 +53,6 @@ exe = EXE(
     exclude_binaries=True,
     name='WaveForge',
     debug=False,
-    bootloader_ignore_signals=False,
     strip=False,
     upx=True,
     console=False,

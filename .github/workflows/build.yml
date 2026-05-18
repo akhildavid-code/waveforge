@@ -40,7 +40,7 @@ jobs:
           $ffprobeExe = Get-ChildItem ffmpeg_tmp -Recurse -Filter "ffprobe.exe" | Select-Object -First 1
           Copy-Item $ffmpegExe.FullName  "bin\ffmpeg.exe"
           Copy-Item $ffprobeExe.FullName "bin\ffprobe.exe"
-          Write-Host "FFmpeg ready in bin/"
+          Write-Host "bin/ contents:"
           Get-ChildItem bin
         shell: pwsh
 
@@ -51,11 +51,23 @@ jobs:
       - name: Build EXE with PyInstaller
         run: |
           pyinstaller WaveForge.spec --clean --noconfirm
-          Write-Host "Build output:"
-          Get-ChildItem dist\WaveForge | Select-Object Name
+          Write-Host "Full dist/WaveForge tree:"
+          Get-ChildItem dist\WaveForge -Recurse | Select-Object FullName
         shell: pwsh
 
-      - name: Verify bundled files
+      - name: Ensure FFmpeg is in dist/WaveForge/bin/
+        run: |
+          New-Item -ItemType Directory -Force -Path "dist\WaveForge\bin" | Out-Null
+          if (!(Test-Path "dist\WaveForge\bin\ffmpeg.exe")) {
+            Write-Host "ffmpeg.exe not in bin/ — copying manually..."
+            Copy-Item "bin\ffmpeg.exe"  "dist\WaveForge\bin\ffmpeg.exe"
+            Copy-Item "bin\ffprobe.exe" "dist\WaveForge\bin\ffprobe.exe"
+          }
+          Write-Host "dist\WaveForge\bin\ contents:"
+          Get-ChildItem "dist\WaveForge\bin"
+        shell: pwsh
+
+      - name: Verify all required files
         run: |
           $ok = $true
           foreach ($f in @("dist\WaveForge\WaveForge.exe","dist\WaveForge\bin\ffmpeg.exe","dist\WaveForge\bin\ffprobe.exe")) {
