@@ -209,7 +209,19 @@ class PreviewCanvas(ctk.CTkFrame):
         c.delete("all")
 
         # Background
-        if cfg.bg_type == "gradient":
+        if cfg.bg_type == "image" and cfg.image_path and os.path.exists(cfg.image_path):
+            try:
+                from PIL import Image as PILImage, ImageTk
+                bg = PILImage.open(cfg.image_path).convert("RGB")
+                bg = bg.resize((W, H))
+                # Darken overlay
+                overlay = PILImage.new("RGB", (W, H), (0, 0, 0))
+                bg = PILImage.blend(bg, overlay, 0.4)
+                self._bg_photo = ImageTk.PhotoImage(bg)
+                c.create_image(0, 0, anchor="nw", image=self._bg_photo)
+            except Exception:
+                c.create_rectangle(0, 0, W, H, fill="#1a1a2e", outline="")
+        elif cfg.bg_type == "gradient":
             c1 = self._hex(cfg.bg_gradient_start)
             c2 = self._hex(cfg.bg_gradient_end)
             for y in range(H):
@@ -354,9 +366,9 @@ class WaveForgeApp(ctk.CTk):
         self._audio_drop.grid(row=0, column=0, padx=(0, 6), sticky="ew")
 
         self._image_drop = DropZone(file_row, "Background Image",
-                                    [("Images", "*.jpg *.jpeg *.png")],
+                                    [("Images", "*.jpg *.jpeg *.png *.webp *.bmp")],
                                     icon="🖼", accent=ACCENT2,
-                                    on_file=lambda p: self._refresh_preview())
+                                    on_file=self._on_image_selected)
         self._image_drop.grid(row=0, column=1, sticky="ew")
 
         self._logo_drop = DropZone(left, "Watermark / Logo (optional)",
@@ -666,6 +678,12 @@ class WaveForgeApp(ctk.CTk):
             suggested = str(Path(path).with_suffix(".mp4"))
             self._out_var.set(suggested)
         self._convert_btn.configure(state="normal")
+        self._refresh_preview()
+
+    def _on_image_selected(self, path):
+        # Auto-switch background type to Image when user uploads one
+        self._bg_type.set("Image")
+        self._on_bg_type_change("Image")
         self._refresh_preview()
 
     def _on_bg_type_change(self, val):
