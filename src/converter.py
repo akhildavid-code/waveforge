@@ -297,12 +297,12 @@ class FrameRenderer:
 
 
 # ── Main Converter ─────────────────────────────────────────────────────────────
-class MP3ToMP4Converter:
+class AudioToMP4Converter:
     def __init__(self, config: ConversionConfig):
         self.cfg = config
         self.renderer = FrameRenderer(config)
 
-    def convert(self, input_mp3: str, output_mp4: str,
+    def convert(self, input_audio: str, output_mp4: str,
                 progress_cb: Optional[Callable] = None,
                 cancel_flag=None):
 
@@ -311,7 +311,7 @@ class MP3ToMP4Converter:
                 progress_cb(p, msg)
 
         report(2, "Reading audio info…")
-        duration = get_audio_duration(input_mp3)
+        duration = get_audio_duration(input_audio)
         W, H = self.cfg.get_dimensions()
         fps = self.cfg.fps
         total_frames = int(duration * fps)
@@ -319,7 +319,7 @@ class MP3ToMP4Converter:
         viz_data = None
         if self.cfg.visualizer_enabled:
             report(8, "Extracting audio samples…")
-            samples, sr = get_audio_samples(input_mp3)
+            samples, sr = get_audio_samples(input_audio)
             report(15, "Computing frequency spectrum…")
             viz_data = compute_rms_frames(samples, sr, fps)
 
@@ -340,7 +340,7 @@ class MP3ToMP4Converter:
                     report(pct, f"Rendering frame {i + 1} / {total_frames}")
 
             report(82, "Assembling video…")
-            self._assemble(frames_dir, input_mp3, output_mp4, fps, W, H, duration)
+            self._assemble(frames_dir, input_audio, output_mp4, fps, W, H, duration)
             report(100, "Done!")
 
         finally:
