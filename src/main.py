@@ -177,31 +177,38 @@ class DropZone(ctk.CTkFrame):
 
 
 # ── Preview Canvas ─────────────────────────────────────────────────────────────
-class PreviewCanvas(ctk.CTkCanvas):
+class PreviewCanvas(ctk.CTkFrame):
     def __init__(self, parent, width=320, height=180, **kw):
         super().__init__(parent, width=width, height=height,
-                         bg=BG, highlightthickness=0, **kw)
-        self._w = width
-        self._h = height
+                         fg_color="#000000", corner_radius=8, **kw)
+        self._cw = width
+        self._ch = height
         self._phase = 0.0
         self._anim_id = None
         self._cfg = None
-        self._after_id = None
+
+        self._canvas = tk.Canvas(self, width=width, height=height,
+                                 bg=BG, highlightthickness=0,
+                                 bd=0)
+        self._canvas.pack(fill="both", expand=True)
 
     def update_config(self, cfg):
         self._cfg = cfg
         if self._anim_id:
-            self.after_cancel(self._anim_id)
+            self._canvas.after_cancel(self._anim_id)
+            self._anim_id = None
         self._draw()
 
     def _draw(self):
         if not self._cfg:
             return
         cfg = self._cfg
-        W, H = self._w, self._h
+        c = self._canvas
+        W, H = self._cw, self._ch
+
+        c.delete("all")
 
         # Background
-        self.delete("all")
         if cfg.bg_type == "gradient":
             c1 = self._hex(cfg.bg_gradient_start)
             c2 = self._hex(cfg.bg_gradient_end)
@@ -210,9 +217,9 @@ class PreviewCanvas(ctk.CTkCanvas):
                 r = int(c1[0] + (c2[0] - c1[0]) * t)
                 g = int(c1[1] + (c2[1] - c1[1]) * t)
                 b = int(c1[2] + (c2[2] - c1[2]) * t)
-                self.create_line(0, y, W, y, fill=f"#{r:02x}{g:02x}{b:02x}")
+                c.create_line(0, y, W, y, fill=f"#{r:02x}{g:02x}{b:02x}")
         else:
-            self.create_rectangle(0, 0, W, H, fill=cfg.bg_color, outline="")
+            c.create_rectangle(0, 0, W, H, fill=cfg.bg_color, outline="")
 
         # Visualizer
         if cfg.visualizer_enabled:
@@ -229,27 +236,27 @@ class PreviewCanvas(ctk.CTkCanvas):
                     amp = 0.25 + 0.55 * abs(math.sin(self._phase + i * 0.25 + math.sin(i * 0.1) * 2))
                     bh = max(2, amp * H * 0.30)
                     x = x0 + i * (bw + gap)
-                    self.create_rectangle(x, cy - bh, x + bw, cy + bh, fill=vc, outline="")
+                    c.create_rectangle(x, cy - bh, x + bw, cy + bh, fill=vc, outline="")
             else:
-                cx, cy = W / 2, H / 2
+                cx2, cy2 = W / 2, H / 2
                 base = min(W, H) * 0.18
-                self.create_oval(cx - base, cy - base, cx + base, cy + base,
-                                 outline=vc, width=1)
+                c.create_oval(cx2 - base, cy2 - base, cx2 + base, cy2 + base,
+                              outline=vc, width=1)
                 for i in range(N):
                     ang = 2 * math.pi * i / N - math.pi / 2
                     amp = 0.2 + 0.6 * abs(math.sin(self._phase + i * 0.18 + math.sin(i * 0.08) * 2))
                     outer = base + amp * base * 1.4 + 2
-                    x1 = cx + base * math.cos(ang)
-                    y1 = cy + base * math.sin(ang)
-                    x2 = cx + outer * math.cos(ang)
-                    y2 = cy + outer * math.sin(ang)
-                    self.create_line(x1, y1, x2, y2, fill=vc, width=2)
+                    x1 = cx2 + base * math.cos(ang)
+                    y1 = cy2 + base * math.sin(ang)
+                    x2 = cx2 + outer * math.cos(ang)
+                    y2 = cy2 + outer * math.sin(ang)
+                    c.create_line(x1, y1, x2, y2, fill=vc, width=2)
 
-        # Text
+        # Text overlay
         if cfg.title or cfg.subtitle:
             pad = H * 0.07
-            font_t = ("Segoe UI", int(14 * H / 180), "bold")
-            font_s = ("Segoe UI", int(9 * H / 180))
+            font_t = ("Segoe UI", max(8, int(14 * H / 180)), "bold")
+            font_s = ("Segoe UI", max(7, int(9 * H / 180)))
             th = int(14 * H / 180) + (int(9 * H / 180) + 4 if cfg.subtitle else 0)
             if cfg.text_position == "top":
                 y = pad
@@ -258,20 +265,20 @@ class PreviewCanvas(ctk.CTkCanvas):
             else:
                 y = H - th - pad
             if cfg.title:
-                self.create_text(W / 2 + 1, y + 1, text=cfg.title,
-                                 font=font_t, fill="#00000080", anchor="n")
-                self.create_text(W / 2, y, text=cfg.title,
-                                 font=font_t, fill="white", anchor="n")
+                c.create_text(W / 2 + 1, y + 1, text=cfg.title,
+                              font=font_t, fill="#000000", anchor="n")
+                c.create_text(W / 2, y, text=cfg.title,
+                              font=font_t, fill="white", anchor="n")
                 y += int(14 * H / 180) + 6
             if cfg.subtitle:
-                self.create_text(W / 2, y, text=cfg.subtitle,
-                                 font=font_s, fill="#aaaaaa", anchor="n")
+                c.create_text(W / 2, y, text=cfg.subtitle,
+                              font=font_s, fill="#aaaaaa", anchor="n")
 
         # Border
-        self.create_rectangle(0, 0, W - 1, H - 1, outline=BORDER, width=1)
+        c.create_rectangle(0, 0, W - 1, H - 1, outline=BORDER, width=1)
 
         if cfg.visualizer_enabled:
-            self._anim_id = self.after(33, self._draw)
+            self._anim_id = c.after(33, self._draw)
 
     @staticmethod
     def _hex(h):
@@ -525,15 +532,15 @@ class WaveForgeApp(ctk.CTk):
 
         ctk.CTkLabel(right, text="LIVE PREVIEW",
                      font=FONT_MONO, text_color=MUTED
-                     ).grid(row=0, padx=16, pady=(16, 8), sticky="w")
+                     ).grid(row=0, column=0, padx=16, pady=(16, 8), sticky="w")
 
         # Preview canvas
         self._preview = PreviewCanvas(right, width=320, height=180)
-        self._preview.grid(row=1, padx=16, sticky="ew")
+        self._preview.grid(row=1, column=0, padx=16, pady=(0, 4), sticky="ew")
 
         # Info chips
         info = ctk.CTkFrame(right, fg_color="transparent")
-        info.grid(row=2, padx=16, pady=8, sticky="ew")
+        info.grid(row=2, column=0, padx=16, pady=8, sticky="ew")
         info.grid_columnconfigure((0, 1), weight=1)
 
         self._info_res = self._chip(info, "Resolution", "1280 × 720", 0, 0)
@@ -543,15 +550,15 @@ class WaveForgeApp(ctk.CTk):
 
         # Divider
         ctk.CTkFrame(right, fg_color=BORDER, height=1
-                     ).grid(row=3, padx=16, pady=8, sticky="ew")
+                     ).grid(row=3, column=0, padx=16, pady=8, sticky="ew")
 
         # Output file
         ctk.CTkLabel(right, text="OUTPUT FILE",
                      font=FONT_MONO, text_color=MUTED
-                     ).grid(row=4, padx=16, pady=(0, 6), sticky="w")
+                     ).grid(row=4, column=0, padx=16, pady=(0, 6), sticky="w")
 
         out_row = ctk.CTkFrame(right, fg_color="transparent")
-        out_row.grid(row=5, padx=16, sticky="ew")
+        out_row.grid(row=5, column=0, padx=16, sticky="ew")
         out_row.grid_columnconfigure(0, weight=1)
 
         self._out_var = ctk.StringVar(value="")
@@ -577,7 +584,7 @@ class WaveForgeApp(ctk.CTk):
             state="disabled",
             command=self._start_convert
         )
-        self._convert_btn.grid(row=6, padx=16, pady=(12, 0), sticky="ew")
+        self._convert_btn.grid(row=6, column=0, padx=16, pady=(12, 0), sticky="ew")
 
         # Cancel button
         self._cancel_btn = ctk.CTkButton(
@@ -588,31 +595,31 @@ class WaveForgeApp(ctk.CTk):
             text_color=MUTED, state="disabled",
             command=self._cancel
         )
-        self._cancel_btn.grid(row=7, padx=16, pady=(6, 0), sticky="ew")
+        self._cancel_btn.grid(row=7, column=0, padx=16, pady=(6, 0), sticky="ew")
 
         # Progress
         ctk.CTkLabel(right, text="PROGRESS",
                      font=FONT_MONO, text_color=MUTED
-                     ).grid(row=8, padx=16, pady=(14, 4), sticky="w")
+                     ).grid(row=8, column=0, padx=16, pady=(14, 4), sticky="w")
 
         self._progress_bar = ctk.CTkProgressBar(right, height=8,
                                                  progress_color=ACCENT2,
                                                  fg_color=SURFACE2)
         self._progress_bar.set(0)
-        self._progress_bar.grid(row=9, padx=16, sticky="ew")
+        self._progress_bar.grid(row=9, column=0, padx=16, sticky="ew")
 
         self._progress_lbl = ctk.CTkLabel(right, text="Waiting for input…",
                                            font=FONT_MONO, text_color=MUTED)
-        self._progress_lbl.grid(row=10, padx=16, pady=(4, 0), sticky="w")
+        self._progress_lbl.grid(row=10, column=0, padx=16, pady=(4, 0), sticky="w")
 
         self._pct_lbl = ctk.CTkLabel(right, text="0%",
                                       font=("Consolas", 11, "bold"),
                                       text_color=ACCENT2)
-        self._pct_lbl.grid(row=10, padx=16, pady=(4, 0), sticky="e")
+        self._pct_lbl.grid(row=10, column=0, padx=16, pady=(4, 0), sticky="e")
 
         # Status / open button
         self._status_frame = ctk.CTkFrame(right, fg_color="transparent")
-        self._status_frame.grid(row=11, padx=16, pady=(8, 16), sticky="ew")
+        self._status_frame.grid(row=11, column=0, padx=16, pady=(8, 16), sticky="ew")
         self._status_frame.grid_columnconfigure(0, weight=1)
 
         self._open_btn = ctk.CTkButton(
